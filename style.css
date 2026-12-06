@@ -146,6 +146,8 @@ header {
 }
 
 /* ============ NAV ============ */
+/* Правка: три одинаковые симметричные кнопки, текст по центру,
+   защита от вылезания за рамки при переводе */
 
 nav ul {
     display: flex;
@@ -153,21 +155,23 @@ nav ul {
     gap: 10px;
     width: 100%;
     flex-wrap: wrap;
+    align-items: stretch;
 }
 
 nav li { 
-    flex: 1; 
+    flex: 1 1 0;
     min-width: 0;
+    display: flex;
 }
 
 nav a {
     display: flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
     background: #ffffff;
     color: var(--text-dark);
-    text-align: center;
-    padding: 10px 8px;
+    padding: 12px 10px;
     text-decoration: none;
     font-weight: 700;
     border-radius: 10px;
@@ -175,7 +179,8 @@ nav a {
     transition: var(--transition);
     font-size: 14px;
     line-height: 1.25;
-    min-height: 46px;
+    min-height: 64px;
+    width: 100%;
     white-space: normal;
     overflow-wrap: break-word;
     word-break: break-word;
@@ -1276,7 +1281,7 @@ footer {
     nav a {
         font-size: 12px;
         padding: 10px 6px;
-        min-height: 42px;
+        min-height: 60px;
     }
 
     .order-bar {

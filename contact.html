@@ -843,6 +843,19 @@
         });
 
         document.addEventListener('DOMContentLoaded', renderReviews);
+
+        /* ===== Кнопка «вверх»: показ/скрытие по скроллу ===== */
+        document.addEventListener('DOMContentLoaded', function() {
+            const toTopBtn = document.getElementById("toTopBtn");
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 200) {
+                    toTopBtn.classList.add("visible");
+                } else {
+                    toTopBtn.classList.remove("visible");
+                }
+            });
+            toTopBtn.onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
+        });
     </script>
 </body>
 </html>

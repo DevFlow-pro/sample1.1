@@ -611,12 +611,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ============================================================
        ПОДЪЁМ СТРЕЛКИ «ВВЕРХ» НАД ХОДБАРОМ / ПОПАПАМИ / МОДАЛКОЙ
-       ============================================================ */
+       ============================================================
+       Правило: подъём применяется ТОЛЬКО на мобильных (window.innerWidth <= 767).
+       На десктопе bottom не меняется — стрелка всегда внизу, как была.
+       Для ходбара extra увеличен, чтобы стрелка не перекрывала цены/итог.
+       Попап «Состав вашего заказа» и другие попапы/модалки не ломаем.
+    */
     function updateToTopPosition() {
         const toTopBtn = document.getElementById("toTopBtn");
         if (!toTopBtn) return;
 
         const isMobile = window.innerWidth <= 767;
+
+        // На десктопе стрелка всегда внизу — сбрасываем инлайн-стиль.
+        if (!isMobile) {
+            toTopBtn.style.bottom = '';
+            return;
+        }
+
         const isCartActive = cartPopup && cartPopup.classList.contains('active');
         const isFavActive = favoritesPopup && favoritesPopup.classList.contains('active');
         const isConfirmActive = orderConfirmModal && orderConfirmModal.classList.contains('active');
@@ -625,11 +637,12 @@ document.addEventListener('DOMContentLoaded', () => {
         let extra = 0;
 
         if (isCartActive || isFavActive) {
-            extra = isMobile ? 210 : 240;
+            extra = 210;
         } else if (isConfirmActive) {
-            extra = isMobile ? 230 : 260;
+            extra = 230;
         } else if (isOrderBarVisible) {
-            extra = isMobile ? 96 : 110;
+            // Увеличено, чтобы стрелка не перекрывала цены/итог в ходбаре
+            extra = 150;
         }
 
         if (extra > 0) {
