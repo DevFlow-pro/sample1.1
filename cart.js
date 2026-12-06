@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tableDetailsToggle.addEventListener('click', () => {
             const isOpen = tableDetailsContent.classList.toggle('open');
             tableDetailsToggle.classList.toggle('open', isOpen);
+            updateToTopPosition();
         });
     }
 
@@ -195,6 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
             selectedTable = 'takeaway';
             tableBtnTakeaway.classList.add('active', 'selected-takeaway');
         }
+        updateToTopPosition();
     }
 
     tableBtnCurrent.addEventListener('click', () => handleTableSelection('current'));
@@ -214,6 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
             manualTableInput.style.borderColor = '#dc2626';
             setTimeout(() => { manualTableInput.style.borderColor = ''; }, 2000);
         }
+        updateToTopPosition();
     });
 
     manualTableInput.addEventListener('keypress', (e) => {
@@ -507,6 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!selectedTable && orderType !== 'takeaway') {
                 tableErrorMessage.classList.remove('hidden');
                 tableSelectionBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                updateToTopPosition();
                 return;
             }
 
@@ -599,6 +603,7 @@ document.addEventListener('DOMContentLoaded', () => {
         openSaveFavPanelBtn.addEventListener('click', () => {
             saveFavInputPanel.classList.toggle('hidden');
             if (!saveFavInputPanel.classList.contains('hidden')) saveFavNameInput.focus();
+            updateToTopPosition();
         });
     }
 
@@ -606,16 +611,18 @@ document.addEventListener('DOMContentLoaded', () => {
         confirmSaveFavBtn.addEventListener('click', () => {
             saveToFavorites(saveFavNameInput);
             if (saveFavInputPanel) saveFavInputPanel.classList.add('hidden');
+            updateToTopPosition();
         });
     }
 
     /* ============================================================
-       ПОДЪЁМ СТРЕЛКИ «ВВЕРХ» НАД ХОДБАРОМ / ПОПАПАМИ / МОДАЛКОЙ
+       ПОДЪЁМ СТРЕЛКИ «ВВЕРХ» НАД ФУДБАРОМ / ПОПАПАМИ / МОДАЛКОЙ
        ============================================================
-       Правило: подъём применяется ТОЛЬКО на мобильных (window.innerWidth <= 767).
-       На десктопе bottom не меняется — стрелка всегда внизу, как была.
-       Для ходбара extra увеличен, чтобы стрелка не перекрывала цены/итог.
-       Попап «Состав вашего заказа» и другие попапы/модалки не ломаем.
+       - Работает только на мобильных экранах (window.innerWidth <= 767).
+       - На десктопе стрелка остаётся внизу, без инлайн-позиции.
+       - Вычисляет реальный верх открытого попапа/модалки или видимого фудбара
+         с небольшим аккуратным зазором, чтобы стрелка была чуть выше блока
+         и гарантированно не перекрывала кнопку закрытия (×).
     */
     function updateToTopPosition() {
         const toTopBtn = document.getElementById("toTopBtn");
@@ -623,30 +630,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isMobile = window.innerWidth <= 767;
 
-        // На десктопе стрелка всегда внизу — сбрасываем инлайн-стиль.
         if (!isMobile) {
             toTopBtn.style.bottom = '';
             return;
         }
 
+        const baseBottom = 12;
+        const gapAboveElement = 12;
+        let targetBottom = baseBottom;
+
+        const isConfirmActive = orderConfirmModal && orderConfirmModal.classList.contains('active');
         const isCartActive = cartPopup && cartPopup.classList.contains('active');
         const isFavActive = favoritesPopup && favoritesPopup.classList.contains('active');
-        const isConfirmActive = orderConfirmModal && orderConfirmModal.classList.contains('active');
         const isOrderBarVisible = orderBar && !orderBar.classList.contains('hidden');
 
-        let extra = 0;
-
-        if (isCartActive || isFavActive) {
-            extra = 210;
-        } else if (isConfirmActive) {
-            extra = 230;
+        if (isConfirmActive) {
+            const rect = orderConfirmModal.getBoundingClientRect();
+            const popupTopFromBottom = Math.max(0, window.innerHeight - rect.top);
+            // Небольшой подъём выше модалки подтверждения с отступом
+            targetBottom = Math.max(baseBottom + 160, popupTopFromBottom + gapAboveElement);
+        } else if (isCartActive) {
+            const rect = cartPopup.getBoundingClientRect();
+            const popupTopFromBottom = Math.max(0, window.innerHeight - rect.top);
+            targetBottom = Math.max(baseBottom + 160, popupTopFromBottom + gapAboveElement);
+        } else if (isFavActive) {
+            const rect = favoritesPopup.getBoundingClientRect();
+            const popupTopFromBottom = Math.max(0, window.innerHeight - rect.top);
+            targetBottom = Math.max(baseBottom + 150, popupTopFromBottom + gapAboveElement);
         } else if (isOrderBarVisible) {
-            // Увеличено, чтобы стрелка не перекрывала цены/итог в ходбаре
-            extra = 150;
+            const rect = orderBar.getBoundingClientRect();
+            const barTopFromBottom = Math.max(0, window.innerHeight - rect.top);
+            // Аккуратный небольшой зазор чуть выше фудбара (без чрезмерного задирания)
+            targetBottom = barTopFromBottom + 10;
         }
 
-        if (extra > 0) {
-            toTopBtn.style.bottom = (14 + extra) + 'px';
+        if (targetBottom > baseBottom) {
+            toTopBtn.style.bottom = targetBottom + 'px';
         } else {
             toTopBtn.style.bottom = '';
         }
