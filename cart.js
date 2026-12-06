@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tableDetailsToggle.addEventListener('click', () => {
             const isOpen = tableDetailsContent.classList.toggle('open');
             tableDetailsToggle.classList.toggle('open', isOpen);
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -196,7 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
             selectedTable = 'takeaway';
             tableBtnTakeaway.classList.add('active', 'selected-takeaway');
         }
-        updateToTopPosition();
+        scheduleToTopSync();
     }
 
     tableBtnCurrent.addEventListener('click', () => handleTableSelection('current'));
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
             manualTableInput.style.borderColor = '#dc2626';
             setTimeout(() => { manualTableInput.style.borderColor = ''; }, 2000);
         }
-        updateToTopPosition();
+        scheduleToTopSync();
     });
 
     manualTableInput.addEventListener('keypress', (e) => {
@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateFavoritesUI();
         if (orderConfirmModal.classList.contains('active')) updateConfirmModalContent();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
-        updateToTopPosition();
+        scheduleToTopSync();
     }
 
     function updateFavoritesUI() {
@@ -409,13 +409,13 @@ document.addEventListener('DOMContentLoaded', () => {
         updateConfirmModalContent();
         modalBackdrop.style.display = 'block';
         orderConfirmModal.classList.add('active');
-        updateToTopPosition();
+        scheduleToTopSync();
     }
 
     function closeOrderConfirmModal() {
         orderConfirmModal.classList.remove('active');
         modalBackdrop.style.display = 'none';
-        updateToTopPosition();
+        scheduleToTopSync();
     }
 
     function updateConfirmModalContent() {
@@ -510,7 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!selectedTable && orderType !== 'takeaway') {
                 tableErrorMessage.classList.remove('hidden');
                 tableSelectionBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                updateToTopPosition();
+                scheduleToTopSync();
                 return;
             }
 
@@ -563,7 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!cartPopup.classList.contains('active') && saveFavInputPanel) {
                 saveFavInputPanel.classList.add('hidden');
             }
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -571,7 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
         closePopupBtn.addEventListener('click', () => {
             cartPopup.classList.remove('active');
             if (saveFavInputPanel) saveFavInputPanel.classList.add('hidden');
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -579,14 +579,14 @@ document.addEventListener('DOMContentLoaded', () => {
         favoritesToggleBtn.addEventListener('click', () => {
             if (cartPopup) cartPopup.classList.remove('active');
             favoritesPopup.classList.toggle('active');
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
     if (closeFavoritesPopup && favoritesPopup) {
         closeFavoritesPopup.addEventListener('click', () => {
             favoritesPopup.classList.remove('active');
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -603,7 +603,7 @@ document.addEventListener('DOMContentLoaded', () => {
         openSaveFavPanelBtn.addEventListener('click', () => {
             saveFavInputPanel.classList.toggle('hidden');
             if (!saveFavInputPanel.classList.contains('hidden')) saveFavNameInput.focus();
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -611,7 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
         confirmSaveFavBtn.addEventListener('click', () => {
             saveToFavorites(saveFavNameInput);
             if (saveFavInputPanel) saveFavInputPanel.classList.add('hidden');
-            updateToTopPosition();
+            scheduleToTopSync();
         });
     }
 
@@ -620,15 +620,22 @@ document.addEventListener('DOMContentLoaded', () => {
        ============================================================
        - Работает только на мобильных экранах (window.innerWidth <= 767).
        - На десктопе стрелка остаётся внизу, без инлайн-позиции.
-       - Вычисляет реальный верх открытого попапа/модалки или видимого фудбара
-         с небольшим аккуратным зазором, чтобы стрелка была чуть выше блока
-         и гарантированно не перекрывала кнопку закрытия (×).
+       - При появлении или смене состояния попапа/фудбара позиция
+         синхронизируется через несколько кадров (rAF), чтобы не
+         «плавать» во время анимации появления попапа.
+       - Кнопка фиксирована у правого края и поднимается только по `bottom`.
     */
-    function updateToTopPosition() {
+    let toTopRafId = null;
+    let toTopSyncFrames = 0;
+
+    function computeAndApplyToTopPosition() {
         const toTopBtn = document.getElementById("toTopBtn");
         if (!toTopBtn) return;
 
         const isMobile = window.innerWidth <= 767;
+
+        toTopBtn.style.right = '';
+        toTopBtn.style.left = '';
 
         if (!isMobile) {
             toTopBtn.style.bottom = '';
@@ -636,7 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const baseBottom = 12;
-        const gapAboveElement = 12;
+        const gapAboveElement = 10;
         let targetBottom = baseBottom;
 
         const isConfirmActive = orderConfirmModal && orderConfirmModal.classList.contains('active');
@@ -647,7 +654,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isConfirmActive) {
             const rect = orderConfirmModal.getBoundingClientRect();
             const popupTopFromBottom = Math.max(0, window.innerHeight - rect.top);
-            // Небольшой подъём выше модалки подтверждения с отступом
             targetBottom = Math.max(baseBottom + 160, popupTopFromBottom + gapAboveElement);
         } else if (isCartActive) {
             const rect = cartPopup.getBoundingClientRect();
@@ -660,18 +666,40 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (isOrderBarVisible) {
             const rect = orderBar.getBoundingClientRect();
             const barTopFromBottom = Math.max(0, window.innerHeight - rect.top);
-            // Аккуратный небольшой зазор чуть выше фудбара (без чрезмерного задирания)
-            targetBottom = barTopFromBottom + 10;
+            targetBottom = barTopFromBottom + gapAboveElement;
         }
 
         if (targetBottom > baseBottom) {
-            toTopBtn.style.bottom = targetBottom + 'px';
+            toTopBtn.style.bottom = Math.round(targetBottom) + 'px';
         } else {
             toTopBtn.style.bottom = '';
         }
     }
 
-    window.addEventListener('resize', updateToTopPosition);
+    function stepToTopSync() {
+        computeAndApplyToTopPosition();
+        toTopSyncFrames -= 1;
+        if (toTopSyncFrames > 0) {
+            toTopRafId = requestAnimationFrame(stepToTopSync);
+        } else {
+            toTopRafId = null;
+        }
+    }
+
+    function scheduleToTopSync() {
+        computeAndApplyToTopPosition();
+        // Синхронизируем позицию в течение анимации появления попапа (~320мс)
+        toTopSyncFrames = 20;
+        if (toTopRafId === null) {
+            toTopRafId = requestAnimationFrame(stepToTopSync);
+        }
+    }
+
+    function updateToTopPosition() {
+        scheduleToTopSync();
+    }
+
+    window.addEventListener('resize', scheduleToTopSync);
 
     let lightbox = document.getElementById('lightbox');
     let lightboxImg = document.getElementById('lightbox-img');
@@ -703,5 +731,5 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     updateUI();
-    updateToTopPosition();
+    scheduleToTopSync();
 });

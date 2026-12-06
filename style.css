@@ -852,12 +852,13 @@ nav a.active::after {
     cursor: pointer;
 }
 
-/* ============ TO TOP (правка: крупнее, внизу, плавный bottom) ============ */
+/* ============ TO TOP ============ */
 
 .to-top-btn {
     position: fixed;
     bottom: 14px;
-    right: 18px;
+    right: 12px;
+    left: auto;
     background: #1e1e1e;
     color: #ffffff;
     width: 52px;
@@ -873,7 +874,7 @@ nav a.active::after {
     line-height: 1;
     padding: 0;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-    transition: var(--transition), bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease, background-color 0.2s ease, bottom 0.2s ease;
     opacity: 0;
     pointer-events: none;
     z-index: 1500;
@@ -886,7 +887,6 @@ nav a.active::after {
 
 .to-top-btn:hover { 
     background: #374151; 
-    transform: scale(1.1); 
 }
 
 /* ============ FOOTER ============ */
@@ -1327,7 +1327,8 @@ footer {
 
     .to-top-btn {
         bottom: 12px;
-        right: 12px;
+        right: 8px;
+        left: auto;
         width: 54px;
         height: 54px;
         font-size: 28px;
