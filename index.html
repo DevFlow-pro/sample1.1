@@ -117,6 +117,71 @@
             line-height: 1.55;
             color: #111827;
         }
+
+        /* ===== Навигация: защита от вылезания за рамки при переводе ===== */
+        nav ul {
+            flex-wrap: wrap;
+        }
+        nav a {
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: break-word;
+            line-height: 1.25;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 46px;
+            padding: 10px 8px;
+        }
+
+        /* ===== Кнопка «вверх»: крупнее, в центре, в самом низу ===== */
+        .to-top-btn {
+            position: fixed;
+            right: 18px;
+            bottom: 14px;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #1e1e1e;
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+            font-size: 26px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease, bottom 0.3s ease;
+            z-index: 1500;
+            line-height: 1;
+            padding: 0;
+        }
+        .to-top-btn.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        .to-top-btn:hover {
+            background: #374151;
+            transform: translateY(-2px);
+        }
+        .to-top-btn:active {
+            transform: translateY(0);
+        }
+        @media (max-width: 767px) {
+            .to-top-btn {
+                width: 54px;
+                height: 54px;
+                font-size: 28px;
+                right: 14px;
+                bottom: 12px;
+            }
+        }
+
         @media (max-width: 768px) {
             .description-toggle-header {
                 padding: 11px 12px;
@@ -134,6 +199,11 @@
             .description-inner {
                 padding: 10px 12px 12px 12px;
                 font-size: 13.5px;
+            }
+            nav a {
+                font-size: 12.5px;
+                padding: 9px 6px;
+                min-height: 42px;
             }
         }
     </style>
@@ -156,8 +226,8 @@
             </div>
             <nav>
                 <ul>
-                    <li><a href="index.html" class="active">Ваши товары</a></li>
-                    <li><a href="about.html">Ваша точка</a></li>
+                    <li><a href="index.html" class="active">Товары</a></li>
+                    <li><a href="about.html">Точка</a></li>
                     <li><a href="contact.html">Контакты и отзывы</a></li>
                 </ul>
             </nav>
@@ -294,9 +364,9 @@
                 </article>
             </div>
         </main>
-        <button id="toTopBtn" class="to-top-btn">↑</button>
+        <button id="toTopBtn" class="to-top-btn" aria-label="Наверх">↑</button>
         <footer>
-            <p>© 2026 Шаблон сайта «Промёд». Все права защищены.</p>
+            <p>Данный сайт разрабатывал DevFlow. 2026. Все права защищены.</p>
         </footer>
     </div>
     <div id="favorites-popup" class="cart-popup hidden">

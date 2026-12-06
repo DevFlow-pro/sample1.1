@@ -609,15 +609,31 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    /* ============================================================
+       ПОДЪЁМ СТРЕЛКИ «ВВЕРХ» НАД ХОДБАРОМ / ПОПАПАМИ / МОДАЛКОЙ
+       ============================================================ */
     function updateToTopPosition() {
         const toTopBtn = document.getElementById("toTopBtn");
         if (!toTopBtn) return;
-        const isMobile = window.innerWidth <= 767;
-        const isFavActive = favoritesPopup && favoritesPopup.classList.contains('active');
-        const isCartActive = cartPopup && cartPopup.classList.contains('active');
 
-        if (isMobile && (isFavActive || isCartActive)) {
-            toTopBtn.style.bottom = '200px';
+        const isMobile = window.innerWidth <= 767;
+        const isCartActive = cartPopup && cartPopup.classList.contains('active');
+        const isFavActive = favoritesPopup && favoritesPopup.classList.contains('active');
+        const isConfirmActive = orderConfirmModal && orderConfirmModal.classList.contains('active');
+        const isOrderBarVisible = orderBar && !orderBar.classList.contains('hidden');
+
+        let extra = 0;
+
+        if (isCartActive || isFavActive) {
+            extra = isMobile ? 210 : 240;
+        } else if (isConfirmActive) {
+            extra = isMobile ? 230 : 260;
+        } else if (isOrderBarVisible) {
+            extra = isMobile ? 96 : 110;
+        }
+
+        if (extra > 0) {
+            toTopBtn.style.bottom = (14 + extra) + 'px';
         } else {
             toTopBtn.style.bottom = '';
         }
@@ -655,4 +671,5 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     updateUI();
+    updateToTopPosition();
 });
