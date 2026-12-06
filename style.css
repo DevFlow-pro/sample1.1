@@ -505,6 +505,10 @@ nav a.active::after {
     transition: var(--transition);
 }
 
+.cart-popup.no-order-bar {
+    bottom: 18px;
+}
+
 .cart-popup.active {
     opacity: 1;
     pointer-events: auto;
@@ -1323,6 +1327,10 @@ footer {
         width: 96%;
         padding: 15px;
         bottom: 85px;
+    }
+
+    .cart-popup.no-order-bar {
+        bottom: 15px;
     }
 
     .to-top-btn {

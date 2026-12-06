@@ -616,19 +616,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ============================================================
-       ПОДЪЁМ СТРЕЛКИ «ВВЕРХ» НАД ФУДБАРОМ / ПОПАПАМИ / МОДАЛКОЙ
+       ПОЗИЦИОНИРОВАНИЕ ПОПАПА «ИЗБРАННОЕ» И СТРЕЛКИ «ВВЕРХ»
        ============================================================
-       - Работает только на мобильных экранах (window.innerWidth <= 767).
-       - На десктопе стрелка остаётся внизу, без инлайн-позиции.
-       - При появлении или смене состояния попапа/фудбара позиция
-         синхронизируется через несколько кадров (rAF), чтобы не
-         «плавать» во время анимации появления попапа.
-       - Кнопка фиксирована у правого края и поднимается только по `bottom`.
+       - Если нижний фудбар заказа (#order-bar) скрыт или отсутствует
+         на странице (about.html, contact.html, или пустая корзина
+         на index.html), #favorites-popup опускается вниз на базовый
+         уровень (класс .no-order-bar).
+       - Когда #order-bar виден, #favorites-popup поднимается над ним
+         ровно на стандартную высоту.
+       - Стрелка «вверх» (#toTopBtn) на мобильных экранах (<= 767px)
+         плавно подстраивается под открытый попап/модалку/фудбар.
     */
     let toTopRafId = null;
     let toTopSyncFrames = 0;
 
+    function syncFavoritesPopupPosition() {
+        if (!favoritesPopup) return;
+        const isOrderBarVisible = Boolean(orderBar && !orderBar.classList.contains('hidden'));
+        favoritesPopup.classList.toggle('no-order-bar', !isOrderBarVisible);
+    }
+
     function computeAndApplyToTopPosition() {
+        syncFavoritesPopupPosition();
+
         const toTopBtn = document.getElementById("toTopBtn");
         if (!toTopBtn) return;
 
@@ -662,7 +672,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (isFavActive) {
             const rect = favoritesPopup.getBoundingClientRect();
             const popupTopFromBottom = Math.max(0, window.innerHeight - rect.top);
-            targetBottom = Math.max(baseBottom + 150, popupTopFromBottom + gapAboveElement);
+            const minFavOffset = isOrderBarVisible ? (baseBottom + 150) : (baseBottom + 95);
+            targetBottom = Math.max(minFavOffset, popupTopFromBottom + gapAboveElement);
         } else if (isOrderBarVisible) {
             const rect = orderBar.getBoundingClientRect();
             const barTopFromBottom = Math.max(0, window.innerHeight - rect.top);
@@ -688,7 +699,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function scheduleToTopSync() {
         computeAndApplyToTopPosition();
-        // Синхронизируем позицию в течение анимации появления попапа (~320мс)
         toTopSyncFrames = 20;
         if (toTopRafId === null) {
             toTopRafId = requestAnimationFrame(stepToTopSync);
