@@ -361,13 +361,18 @@
 
     <script src="cart.js"></script>
     <script>
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzgaTE78ZTk4kEwdWXHPVVpvXCLnlAketrx0mjQJQx5QmqWhxfedeuy8sUHYQhpV1QT/exec";
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz8VolqBxD1BE54yS0b48fkC0zafLHDNZOjC9snZAIOt9IroVImOW3DSDO2wbz3f1dhWQ/exec";
 
         const OWNER_TOKENS_KEY = 'site_reviews_owner_tokens_v1';
         const ADMIN_TOKEN_KEY = 'site_reviews_admin_token_v1';
-        const LAST_SUBMIT_KEY = 'site_reviews_last_submit_ms';
+        const DEVICE_ID_KEY = 'site_reviews_device_id_v1';
+        const DEVICE_RATE_KEY = 'site_reviews_device_rate_v1';
         const SAVED_AUTHOR_KEY = 'my_review_author';
-        const NEW_REVIEW_COOLDOWN_MS = 30000;
+
+        const NEW_REVIEW_COOLDOWN_MS = 60000; // 1 минута между новыми отзывами с одного устройства
+        const SPAM_BATCH_SIZE = 10; // Каждые 10 отзывов подряд -> прогрессивный бан
+        const BASE_BAN_MINUTES = 5; // 5 -> 10 -> 20 -> 40 минут
+        const SERIES_RESET_MS = 30 * 60 * 1000; // Сброс серии после 30 минут покоя
 
         /*
           Логика проверки антимата:
@@ -443,6 +448,133 @@
 
         let reviewsCache = [];
         let isAdminAuthenticated = false;
+
+        function getOrCreateDeviceId() {
+            try {
+                let id = localStorage.getItem(DEVICE_ID_KEY);
+                if (id && /^[a-zA-Z0-9_-]{8,64}$/.test(id)) {
+                    return id;
+                }
+                const rnd = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                    ? window.crypto.randomUUID().replace(/-/g, '')
+                    : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+                id = `dev_${rnd}`.slice(0, 64);
+                localStorage.setItem(DEVICE_ID_KEY, id);
+                return id;
+            } catch (_) {
+                return 'dev_fallback_' + Date.now().toString(36);
+            }
+        }
+
+        const DEVICE_ID = getOrCreateDeviceId();
+
+        function getLocalDeviceRateState() {
+            const fallback = {
+                lastSubmitMs: 0,
+                streakCount: 0,
+                banLevel: 0,
+                banUntilMs: 0
+            };
+            try {
+                const raw = localStorage.getItem(DEVICE_RATE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                return Object.assign(fallback, (parsed && typeof parsed === 'object') ? parsed : {});
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function saveLocalDeviceRateState(state) {
+            try {
+                localStorage.setItem(DEVICE_RATE_KEY, JSON.stringify({
+                    lastSubmitMs: Number(state.lastSubmitMs) || 0,
+                    streakCount: Number(state.streakCount) || 0,
+                    banLevel: Number(state.banLevel) || 0,
+                    banUntilMs: Number(state.banUntilMs) || 0
+                }));
+            } catch (_) {}
+        }
+
+        function formatDurationRu(ms) {
+            const totalSec = Math.max(1, Math.ceil(ms / 1000));
+            const min = Math.floor(totalSec / 60);
+            const sec = totalSec % 60;
+            if (min > 0 && sec > 0) return `${min} мин. ${sec} сек.`;
+            if (min > 0) return `${min} мин.`;
+            return `${sec} сек.`;
+        }
+
+        function checkLocalDeviceCooldown(now = Date.now()) {
+            const state = getLocalDeviceRateState();
+
+            if (state.banUntilMs && now < state.banUntilMs) {
+                return {
+                    blocked: true,
+                    message: `Слишком много отзывов подряд с этого устройства. Попробуйте снова через ${formatDurationRu(state.banUntilMs - now)}.`
+                };
+            }
+
+            const cooldownUntilMs = (state.lastSubmitMs || 0) + NEW_REVIEW_COOLDOWN_MS;
+            if (state.lastSubmitMs && now < cooldownUntilMs) {
+                return {
+                    blocked: true,
+                    message: `Подождите ${formatDurationRu(cooldownUntilMs - now)} перед отправкой следующего отзыва.`
+                };
+            }
+
+            return { blocked: false, state };
+        }
+
+        function recordLocalReviewSuccess(now = Date.now()) {
+            const state = getLocalDeviceRateState();
+            const lastActivityRef = Math.max(Number(state.lastSubmitMs) || 0, Number(state.banUntilMs) || 0);
+            if (lastActivityRef > 0 && (now - lastActivityRef) > SERIES_RESET_MS) {
+                state.streakCount = 0;
+                state.banLevel = 0;
+                state.banUntilMs = 0;
+            }
+
+            state.lastSubmitMs = now;
+            state.streakCount = (Number(state.streakCount) || 0) + 1;
+
+            if (state.streakCount % SPAM_BATCH_SIZE === 0) {
+                state.banLevel = (Number(state.banLevel) || 0) + 1;
+                const banMinutes = BASE_BAN_MINUTES * Math.pow(2, state.banLevel - 1);
+                state.banUntilMs = now + banMinutes * 60 * 1000;
+            } else {
+                state.banUntilMs = 0;
+            }
+
+            saveLocalDeviceRateState(state);
+        }
+
+        function syncLocalRateFromServerError(result, now = Date.now()) {
+            if (!result) return;
+            const state = getLocalDeviceRateState();
+            let updated = false;
+
+            if (Number(result.banUntilMs) > now) {
+                state.banUntilMs = Number(result.banUntilMs);
+                updated = true;
+            }
+            if (Number(result.cooldownUntilMs) > now) {
+                state.lastSubmitMs = Number(result.cooldownUntilMs) - NEW_REVIEW_COOLDOWN_MS;
+                updated = true;
+            }
+            if (Number(result.banLevel) > 0) {
+                state.banLevel = Number(result.banLevel);
+                updated = true;
+            }
+            if (Number(result.streakCount) > 0) {
+                state.streakCount = Number(result.streakCount);
+                updated = true;
+            }
+
+            if (updated) {
+                saveLocalDeviceRateState(state);
+            }
+        }
 
         function normalizeText(text) {
             if (!text) return '';
@@ -605,7 +737,7 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+                .replace(/'/g, '&#039;');
         }
 
         function showStatusMessage(message, type = 'success') {
@@ -767,11 +899,9 @@
 
             if (!authorInput || !textInput) return;
 
-            const lastSubmitMs = parseInt(localStorage.getItem(LAST_SUBMIT_KEY) || '0', 10);
-            const elapsedMs = Date.now() - lastSubmitMs;
-            if (lastSubmitMs > 0 && elapsedMs < NEW_REVIEW_COOLDOWN_MS) {
-                const leftSec = Math.ceil((NEW_REVIEW_COOLDOWN_MS - elapsedMs) / 1000);
-                showStatusMessage(`Пожалуйста, подождите ${leftSec} сек. перед отправкой нового отзыва.`, 'error');
+            const localRate = checkLocalDeviceCooldown(Date.now());
+            if (localRate.blocked) {
+                showStatusMessage(localRate.message, 'error');
                 return;
             }
 
@@ -794,6 +924,7 @@
                         author: authorInput,
                         text: textInput,
                         rating: rating,
+                        deviceId: DEVICE_ID,
                         website: honeypotVal
                     })
                 });
@@ -815,7 +946,12 @@
                 }
 
                 if (result.status === 'success') {
-                    localStorage.setItem(LAST_SUBMIT_KEY, String(Date.now()));
+                    const nowTs = Date.now();
+                    if (result.rateState && typeof result.rateState === 'object') {
+                        saveLocalDeviceRateState(result.rateState);
+                    } else {
+                        recordLocalReviewSuccess(nowTs);
+                    }
                     localStorage.setItem(SAVED_AUTHOR_KEY, authorInput);
                     if (result.rowId && result.ownerToken) {
                         saveOwnerToken(result.rowId, result.ownerToken);
@@ -832,6 +968,7 @@
                     return;
                 }
 
+                syncLocalRateFromServerError(result, Date.now());
                 showStatusMessage(result.message || 'Не удалось отправить отзыв.', 'error');
             } catch (error) {
                 console.error('Ошибка отправки:', error);
